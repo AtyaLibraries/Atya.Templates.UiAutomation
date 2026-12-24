@@ -591,7 +591,7 @@ The effective concurrency is the minimum these layers permit; no single componen
 
 Under the default Playwright `PageTest` base class, this local gate has a known limitation: the isolated browser context and page are created by the base class *before* framework setup runs, so the semaphore throttles scenario execution but not context creation. Whether the gate can bound context/browser resource use depends on the base-class decision in Section 8.2 (a `BrowserTest`-based design lets the framework create contexts after acquiring the gate). This is resolved by the Phase 1 spike.
 
-The video policy is **`Off` in the baseline**. Playwright finalizes a video only when its browser context closes, and a `PageTest`-owned default context closes after the framework wrapper has already returned — so reliable default-context video cannot be guaranteed. Video is enabled only under a design where the framework owns and closes the context before finishing teardown (the presumptive `BrowserTest` direction, ADR-002), and its availability is confirmed by the spike.
+The video policy is **`Off` by default**. Playwright finalizes a video only when its browser context closes, so the framework owns the context (ADR-002) and settles video as a separate teardown stage that runs *after* the contexts close and before the leases are released. Recordings go to the private raw directory; `Always` copies the file to the publish directory, `RetainOnFailure` copies it only for a failed test, and in every other case the raw file is deleted. This is proven against a real browser by `ProfileBrowserTests`.
 
 ### 6.5 Fail-Fast Validation
 

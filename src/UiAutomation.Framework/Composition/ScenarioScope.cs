@@ -113,6 +113,11 @@ public sealed class ScenarioScope : IAsyncDisposable
                 "contexts",
                 () => _contexts.CloseAllAsync()).ConfigureAwait(false);
 
+            // A video exists only once its context has closed: keep or discard it per the policy.
+            await teardown.RunAsync(
+                "video",
+                () => _capture.FinalizeVideoAsync(bodyFailure is not null, _teardownToken)).ConfigureAwait(false);
+
             await teardown.RunAsync(
                 "actor-release",
                 () => _actors.ReleaseAllAsync()).ConfigureAwait(false);

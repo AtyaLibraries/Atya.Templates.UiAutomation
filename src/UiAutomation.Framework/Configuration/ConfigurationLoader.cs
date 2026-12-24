@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
 
 namespace UiAutomation.Framework.Configuration;
@@ -9,7 +10,7 @@ namespace UiAutomation.Framework.Configuration;
 /// environment-variable overrides. Paths resolve against a stable content root, never the
 /// current working directory. Invalid infrastructure configuration fails fast.
 /// </summary>
-public static class ConfigurationLoader
+public static partial class ConfigurationLoader
 {
     public const string EnvVariable = "TEST_ENV";
     public const string ProfileVariable = "TEST_PROFILE";
@@ -97,8 +98,17 @@ public static class ConfigurationLoader
         }
 
         using var stream = File.OpenRead(path);
-        var document = JsonSerializer.Deserialize<ProfilesFileDto>(stream, WebJson)
-            ?? throw new ConfigurationException("execution-profiles.json deserialized to null.");
+        ProfilesFileDto document;
+        try
+        {
+            // Unknown properties are rejected: a misspelt option must fail loudly, never be ignored.
+            document = JsonSerializer.Deserialize<ProfilesFileDto>(stream, StrictJson)
+                ?? throw new ConfigurationException("execution-profiles.json deserialized to null.");
+        }
+        catch (JsonException exception)
+        {
+            throw new ConfigurationException($"execution-profiles.json is invalid: {exception.Message}");
+        }
 
         if (!document.Profiles.TryGetValue(profileName, out var dto))
         {
@@ -106,17 +116,40 @@ public static class ConfigurationLoader
             throw new ConfigurationException($"{ProfileVariable}='{profileName}' is not defined. Available: [{available}].");
         }
 
-        var profile = new ExecutionProfile
+        var defaults = new ExecutionProfile { Name = profileName };
+        return new ExecutionProfile
         {
             Name = dto.Name ?? profileName,
-            Browser = Enum.Parse<BrowserKind>(dto.Browser ?? "Chromium", ignoreCase: true),
-            Headless = dto.Headless ?? true,
-            MaxParallelTests = dto.MaxParallelTests ?? 4,
-            Trace = Enum.Parse<CapturePolicy>(dto.Trace ?? "RetainOnFailure", ignoreCase: true),
-            Video = Enum.Parse<CapturePolicy>(dto.Video ?? "Off", ignoreCase: true),
+            Browser = ParseEnum<BrowserKind>(profileName, nameof(dto.Browser), dto.Browser, defaults.Browser),
+            Headless = dto.Headless ?? defaults.Headless,
+            ViewportWidth = dto.ViewportWidth ?? defaults.ViewportWidth,
+            ViewportHeight = dto.ViewportHeight ?? defaults.ViewportHeight,
+            ActionTimeout = dto.ActionTimeoutMs is { } action ? TimeSpan.FromMilliseconds(action) : defaults.ActionTimeout,
+            NavigationTimeout = dto.NavigationTimeoutMs is { } navigation ? TimeSpan.FromMilliseconds(navigation) : defaults.NavigationTimeout,
+            AssertionTimeout = dto.AssertionTimeoutMs is { } assertion ? TimeSpan.FromMilliseconds(assertion) : defaults.AssertionTimeout,
+            Locale = dto.Locale ?? defaults.Locale,
+            TimeZoneId = dto.TimeZoneId ?? defaults.TimeZoneId,
+            MaxParallelTests = dto.MaxParallelTests ?? defaults.MaxParallelTests,
+            Trace = ParseEnum<CapturePolicy>(profileName, nameof(dto.Trace), dto.Trace, defaults.Trace),
+            Video = ParseEnum<CapturePolicy>(profileName, nameof(dto.Video), dto.Video, defaults.Video),
         };
+    }
 
-        return profile;
+    private static TEnum ParseEnum<TEnum>(string profileName, string option, string? value, TEnum fallback)
+        where TEnum : struct, Enum
+    {
+        if (value is null)
+        {
+            return fallback;
+        }
+
+        if (!Enum.TryParse(value, ignoreCase: true, out TEnum parsed) || !Enum.IsDefined(parsed))
+        {
+            throw new ConfigurationException(
+                $"Profile '{profileName}' has an invalid {option} '{value}' (expected: {string.Join(", ", Enum.GetNames<TEnum>())}).");
+        }
+
+        return parsed;
     }
 
     private static void Validate(string contentRoot, EnvironmentSettings settings, ExecutionProfile profile)
@@ -138,6 +171,8 @@ public static class ConfigurationLoader
             throw new ConfigurationException($"Profile '{profile.Name}' has MaxParallelTests < 1.");
         }
 
+        ValidateProfile(profile);
+
         var ceiling = ReadMaxParallelThreads(contentRoot);
         if (ceiling is { } max && profile.MaxParallelTests > max)
         {
@@ -146,6 +181,41 @@ public static class ConfigurationLoader
                 $"testconfig.json maxParallelThreads ceiling ({max}).");
         }
     }
+
+    private static void ValidateProfile(ExecutionProfile profile)
+    {
+        if (profile.ViewportWidth is < 1 or > 10_000 || profile.ViewportHeight is < 1 or > 10_000)
+        {
+            throw new ConfigurationException(
+                $"Profile '{profile.Name}' has an invalid viewport {profile.ViewportWidth}x{profile.ViewportHeight} (each side must be 1-10000).");
+        }
+
+        foreach (var (option, value) in new[]
+        {
+            (nameof(profile.ActionTimeout), profile.ActionTimeout),
+            (nameof(profile.NavigationTimeout), profile.NavigationTimeout),
+            (nameof(profile.AssertionTimeout), profile.AssertionTimeout),
+        })
+        {
+            if (value <= TimeSpan.Zero)
+            {
+                throw new ConfigurationException($"Profile '{profile.Name}' has a non-positive {option} ({value.TotalMilliseconds} ms).");
+            }
+        }
+
+        if (!LocalePattern().IsMatch(profile.Locale))
+        {
+            throw new ConfigurationException($"Profile '{profile.Name}' has an invalid Locale '{profile.Locale}' (expected a BCP 47 tag such as en-US).");
+        }
+
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(profile.TimeZoneId, out _))
+        {
+            throw new ConfigurationException($"Profile '{profile.Name}' has an unknown TimeZoneId '{profile.TimeZoneId}'.");
+        }
+    }
+
+    [GeneratedRegex("^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$")]
+    private static partial Regex LocalePattern();
 
     /// <summary>Resolves a possibly-relative path against the content root (Section 6.5).</summary>
     public static string ResolvePath(string contentRoot, string path) =>
@@ -188,7 +258,10 @@ public static class ConfigurationLoader
             "Could not locate the content root (an ancestor directory containing config/appsettings.json).");
     }
 
-    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions StrictJson = new(JsonSerializerDefaults.Web)
+    {
+        UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
+    };
 
     private sealed class EnvironmentDto
     {
@@ -228,6 +301,20 @@ public static class ConfigurationLoader
         public string? Browser { get; set; }
 
         public bool? Headless { get; set; }
+
+        public int? ViewportWidth { get; set; }
+
+        public int? ViewportHeight { get; set; }
+
+        public int? ActionTimeoutMs { get; set; }
+
+        public int? NavigationTimeoutMs { get; set; }
+
+        public int? AssertionTimeoutMs { get; set; }
+
+        public string? Locale { get; set; }
+
+        public string? TimeZoneId { get; set; }
 
         public int? MaxParallelTests { get; set; }
 

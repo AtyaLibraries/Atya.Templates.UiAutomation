@@ -12,7 +12,8 @@ tests/UiAutomation.Tests/         Application UI tests (Smoke/Regression/...). R
 tests/UiAutomation.Framework.Tests/  Framework unit + permutation suite + browser mechanics + spike checks.
 tools/UiAutomation.Preflight/     Environment health-check console tool.
 config/                           appsettings.{env}.json + execution-profiles.json.
-build/azure-pipelines.yml         Chromium smoke pipeline.
+build/azure-pipelines.yml         Chromium smoke pipeline (Azure DevOps).
+docs/                             getting-started.md and architecture.md (the "Section N" references in code point here).
 ```
 
 ## Run
@@ -38,6 +39,25 @@ dotnet test tests/UiAutomation.Tests --filter-trait "Category=Smoke"
 * `TEST_ENV` selects the environment: `local` | `dev` | `qa` | `uat` (config/appsettings.{env}.json).
 * `TEST_PROFILE` selects the execution profile (config/execution-profiles.json).
 * Secrets are read from environment variables by name (see `test-assets/users/users.json`). Never commit secrets.
+
+### Execution profile options
+
+Every field of a profile in `config/execution-profiles.json` is applied, and an unknown or invalid option fails at startup instead of being ignored:
+
+| Option | Applied to |
+| ------ | ---------- |
+| `Browser`, `Headless` | the Playwright worker browser (`BROWSER` / `HEADED`) |
+| `ViewportWidth`, `ViewportHeight`, `Locale`, `TimeZoneId` | the browser context |
+| `ActionTimeoutMs`, `NavigationTimeoutMs` | the page default timeouts |
+| `AssertionTimeoutMs` | the process-wide Playwright expect timeout |
+| `Trace`, `Video` | `Off` \| `RetainOnFailure` \| `Always`; kept artifacts are published under `TestResults/`, everything else is discarded |
+| `MaxParallelTests` | the concurrency gate, capped by `testconfig.json` |
+
+Video is recorded per context into the private `raw-artifacts/` directory and only copied to `TestResults/` when the policy keeps it.
+
+## CI
+
+The generated solution ships an **Azure DevOps** pipeline (`build/azure-pipelines.yml`). It does not generate GitHub Actions workflows: if you host on GitHub, port that pipeline (restore with `--locked-mode`, build, install Chromium, run the smoke category) into your own workflow.
 
 ## Writing tests
 

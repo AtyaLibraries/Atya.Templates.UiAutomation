@@ -26,16 +26,9 @@ public sealed class HostFixture : IAsyncLifetime
         Services = await Bootstrapper.BuildAsync();
         Configuration = Services.GetRequiredService<TestConfiguration>();
 
-        // The Playwright xUnit base selects its worker browser from the BROWSER environment
-        // variable. One profile runs per process (Section 6.5), so translating the active
-        // profile's browser here — before any worker browser launches — is the Phase 1
-        // adapter the compatibility spike validates for the wider matrix.
-        Environment.SetEnvironmentVariable("BROWSER", Configuration.Profile.Browser switch
-        {
-            BrowserKind.Firefox => "firefox",
-            BrowserKind.WebKit => "webkit",
-            _ => "chromium",
-        });
+        // One profile runs per process (Section 6.5), so the active profile's browser and
+        // headless setting are translated here, before any worker browser launches.
+        BrowserEnvironment.Apply(Configuration.Profile);
 
         // The process-local throttle sized from the active profile (Section 6.4).
         ConcurrencyGate = new SemaphoreSlim(Configuration.Profile.MaxParallelTests, Configuration.Profile.MaxParallelTests);

@@ -73,14 +73,14 @@ public abstract class UiTestBase(HostFixture host) : BrowserTest
             await actors.AcquireAsync(plan, testToken).ConfigureAwait(false);
 
             // Create the (single, Phase 1) actor's context and page from the worker browser.
-            var context = await Browser.NewContextAsync(BuildContextOptions(config)).ConfigureAwait(false);
+            var context = await Browser.NewContextAsync(BuildContextOptions(config, paths)).ConfigureAwait(false);
             var page = await context.NewPageAsync().ConfigureAwait(false);
             page.SetDefaultTimeout((float)config.Profile.ActionTimeout.TotalMilliseconds);
             page.SetDefaultNavigationTimeout((float)config.Profile.NavigationTimeout.TotalMilliseconds);
             createdContexts.Add((context, page));
             services.GetRequiredService<PageHandle>().Set(page);
 
-            var capture = new PlaywrightCaptureController(context, config.Profile, paths);
+            var capture = new PlaywrightCaptureController(context, page, config.Profile, paths);
             await capture.StartAsync().ConfigureAwait(false);
 
             var diagnostics = new PlaywrightFailureDiagnostics(page, paths);
@@ -191,10 +191,10 @@ public abstract class UiTestBase(HostFixture host) : BrowserTest
         }
     }
 
-    private static BrowserNewContextOptions BuildContextOptions(TestConfiguration config)
+    internal static BrowserNewContextOptions BuildContextOptions(TestConfiguration config, ArtifactPaths paths)
     {
         var profile = config.Profile;
-        return new BrowserNewContextOptions
+        var options = new BrowserNewContextOptions
         {
             // Base URL is environment-owned, never a profile value (ADR-003 / Section 8.2).
             BaseURL = config.Environment.BaseUrl.ToString(),
@@ -202,6 +202,15 @@ public abstract class UiTestBase(HostFixture host) : BrowserTest
             Locale = profile.Locale,
             TimezoneId = profile.TimeZoneId,
         };
+
+        if (profile.Video != CapturePolicy.Off)
+        {
+            // Recorded into the private raw directory; only a policy-approved video is promoted.
+            options.RecordVideoDir = paths.VideoDirectory;
+            options.RecordVideoSize = new RecordVideoSize { Width = profile.ViewportWidth, Height = profile.ViewportHeight };
+        }
+
+        return options;
     }
 
     private static TestIdentity BuildIdentity(TestConfiguration config)
