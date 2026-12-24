@@ -18,13 +18,6 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <Deterministic>true</Deterministic>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <!--
-      AD0001 = an analyzer threw. The StyleCop build inside Atya.Governance.CodeQuality is
-      tuned to run under Atya.Build.Sdk; used standalone on plain Microsoft.NET.Sdk (Section
-      31.3) its layout rules throw on some .NET 10 / C# 14 syntax. Those crash reports are
-      suppressed so they cannot fail the build; the .NET correctness analyzers (CA*) stay on.
-    -->
-    <NoWarn>$(NoWarn);AD0001</NoWarn>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <NuGetAudit>true</NuGetAudit>

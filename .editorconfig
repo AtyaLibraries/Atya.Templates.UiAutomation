@@ -48,11 +48,6 @@ dotnet_diagnostic.SA1516.severity = none   # blank lines between elements
 dotnet_diagnostic.IDE0005.severity = none   # unnecessary usings (needs doc-file gen)
 dotnet_diagnostic.IDE0040.severity = none   # accessibility modifiers (interfaces/records)
 
-# The StyleCop build bundled with Atya.Governance.CodeQuality predates .NET 10 / C# 14 and
-# throws (AD0001) on some modern syntax (single-line lambdas, primary constructors). Those
-# layout rules cannot run reliably here, so analyzer-crash reports are suppressed; the .NET
-# correctness analyzers (CA*) remain fully enforced.
-dotnet_diagnostic.AD0001.severity = none
 
 [tests/**/*.cs]
 # Test method names use underscores for readability; standard xUnit convention.

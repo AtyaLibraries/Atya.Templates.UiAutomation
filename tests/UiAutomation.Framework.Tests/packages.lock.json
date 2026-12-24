@@ -4,9 +4,12 @@
     "net10.0": {
       "Atya.Governance.CodeQuality": {
         "type": "Direct",
-        "requested": "[1.1.0, )",
-        "resolved": "1.1.0",
-        "contentHash": "vWSyW0u93lQTDN32fJmPBL+8vPcPCUxkM5nJ+lKFlAjrA0KhDQN8Gg/CQwxrUgVQ4mnDy8oIo9wrA0DXLqFykg=="
+        "requested": "[1.2.1, )",
+        "resolved": "1.2.1",
+        "contentHash": "sSx7SYF320HQAROHZcuSaFnEYrTpFO3EiI+hLDA9wwMMNtdOwr3W8Vwvla/JnlS7t0uKGmotouN1ggGU354mqA==",
+        "dependencies": {
+          "StyleCop.Analyzers": "1.3.180"
+        }
       },
       "Microsoft.Extensions.DependencyInjection": {
         "type": "Direct",
@@ -188,6 +191,11 @@
         "type": "Transitive",
         "resolved": "5.11.0",
         "contentHash": "eaiXkUjC4NPcquGWzAGMXjuxvLwc6XGKMptSyOGQeT0X70BUZObuybJFZLA0OfTdueLd3US23NBPTBb6iF3V1Q=="
+      },
+      "StyleCop.Analyzers": {
+        "type": "Transitive",
+        "resolved": "1.3.180",
+        "contentHash": "/TDyrO3tUJOsnyTazvaX+qwwBt4aixQLNLtxmkyWQZE94IOZ9PnClHrwKUVn/NSXdXUUWrKMHTtlxUkZ1F8JWg=="
       },
       "System.ComponentModel.Annotations": {
         "type": "Transitive",
