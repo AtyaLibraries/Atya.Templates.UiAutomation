@@ -39,6 +39,9 @@ public sealed class ArtifactPaths
         return new ArtifactPaths(raw, publish);
     }
 
+    /// <summary>The private directory Playwright records videos into.</summary>
+    public string VideoDirectory => Path.Combine(RawDirectory, "video");
+
     public string RawFile(string fileName)
     {
         Directory.CreateDirectory(RawDirectory);

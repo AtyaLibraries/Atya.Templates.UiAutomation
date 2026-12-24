@@ -28,7 +28,6 @@
         "packages.lock.json",
         "PACKAGE_README.md",
         "README.md",
-        "docs/architecture.md",
         "CHANGELOG.md",
         ".github/**",
         "renovate.json",

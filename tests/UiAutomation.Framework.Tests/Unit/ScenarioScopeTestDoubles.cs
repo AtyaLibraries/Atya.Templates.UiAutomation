@@ -47,6 +47,12 @@ internal sealed class FakeCaptureController(OrderLog log, Exception? throws = nu
 {
     public bool? LastTestFailed { get; private set; }
 
+    public ValueTask FinalizeVideoAsync(bool testFailed, CancellationToken cancellationToken)
+    {
+        log.Record("video");
+        return ValueTask.CompletedTask;
+    }
+
     public ValueTask FinalizeAsync(bool testFailed, CancellationToken cancellationToken)
     {
         LastTestFailed = testFailed;

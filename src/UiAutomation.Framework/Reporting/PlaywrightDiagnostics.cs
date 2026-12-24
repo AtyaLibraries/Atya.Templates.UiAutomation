@@ -5,11 +5,11 @@ using UiAutomation.Framework.Configuration;
 namespace UiAutomation.Framework.Reporting;
 
 /// <summary>
-/// Starts/stops Playwright tracing per the trace <see cref="CapturePolicy"/> (Section 6.4 /
-/// Section 8). The trace is exported to the private raw directory and only promoted to the
-/// publish directory when the policy retains it.
+/// Starts/stops Playwright tracing per the trace <see cref="CapturePolicy"/> and settles the video
+/// recording per the video policy (Section 6.4 / Section 8). Captures go to the private raw
+/// directory and are only promoted to the publish directory when the policy retains them.
 /// </summary>
-public sealed class PlaywrightCaptureController(IBrowserContext context, ExecutionProfile profile, ArtifactPaths paths)
+public sealed class PlaywrightCaptureController(IBrowserContext context, IPage page, ExecutionProfile profile, ArtifactPaths paths)
     : ICaptureController
 {
     private bool _tracing;
@@ -29,6 +29,29 @@ public sealed class PlaywrightCaptureController(IBrowserContext context, Executi
         }).ConfigureAwait(false);
 
         _tracing = true;
+    }
+
+    public async ValueTask FinalizeVideoAsync(bool testFailed, CancellationToken cancellationToken)
+    {
+        if (profile.Video == CapturePolicy.Off || page.Video is not { } video)
+        {
+            return;
+        }
+
+        // The recording is complete only after the context has closed.
+        var recorded = await video.PathAsync().ConfigureAwait(false);
+        if (!File.Exists(recorded))
+        {
+            return;
+        }
+
+        var retain = profile.Video == CapturePolicy.Always || (profile.Video == CapturePolicy.RetainOnFailure && testFailed);
+        if (retain)
+        {
+            File.Copy(recorded, paths.PublishFile("video.webm"), overwrite: true);
+        }
+
+        File.Delete(recorded);
     }
 
     public async ValueTask FinalizeAsync(bool testFailed, CancellationToken cancellationToken)

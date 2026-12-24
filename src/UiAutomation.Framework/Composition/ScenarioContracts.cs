@@ -56,6 +56,12 @@ public interface IFailureDiagnostics
 public interface ICaptureController
 {
     ValueTask FinalizeAsync(bool testFailed, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Settles the video recording. Playwright finishes a video only when its context closes, so
+    /// this runs after the contexts are closed (and before the actor leases are released).
+    /// </summary>
+    ValueTask FinalizeVideoAsync(bool testFailed, CancellationToken cancellationToken);
 }
 
 /// <summary>
